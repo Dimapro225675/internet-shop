@@ -1,10 +1,36 @@
+import json
+
+from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.db.models import Q
 from django.core.paginator import Paginator
 from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from .models import Category, Product
 from .forms import CategoryForm, ProductForm
+
+
+def home(request):
+    query = request.GET.get('q', '').strip()
+    active_tab = request.GET.get('tab', 'categories')
+
+    categories = Category.objects.filter(is_active=True)
+    products = Product.objects.select_related('category').filter(is_active=True)
+
+    if query:
+        categories = categories.filter(name__icontains=query)
+        products = products.filter(name__icontains=query)
+
+    context = {
+        'query': query,
+        'active_tab': active_tab if active_tab in {'categories', 'products'} else 'categories',
+        'categories': categories,
+        'products': products,
+        'categories_count': categories.count(),
+        'products_count': products.count(),
+    }
+    return render(request, 'catalog/home.html', context)
 
 
 def category_list(request):
@@ -17,12 +43,8 @@ def category_list(request):
             Q(description__icontains=query)
         )
 
-    paginator = Paginator(categories, 20)
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
-
     context = {
-        'categories': page_obj,
+        'categories': categories,
         'query': query
     }
     return render(request, 'catalog/categories/list.html', context)
@@ -87,6 +109,38 @@ def category_delete(request, pk):
         'products_count': category.products.count()
     }
     return render(request, 'catalog/categories/confirm_delete.html', context)
+
+
+@require_POST
+def category_reorder(request):
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+
+    category_ids = payload.get('category_ids')
+    if not isinstance(category_ids, list) or not category_ids:
+        return JsonResponse({'error': 'category_ids must be a non-empty list'}, status=400)
+
+    categories = list(Category.objects.filter(id__in=category_ids))
+    if len(categories) != len(category_ids):
+        return JsonResponse({'error': 'Some categories were not found'}, status=400)
+
+    category_map = {category.id: category for category in categories}
+    updated_categories = []
+
+    for position, category_id in enumerate(category_ids, start=1):
+        category = category_map.get(category_id)
+        if category is None:
+            return JsonResponse({'error': 'Duplicate category ids are not allowed'}, status=400)
+        category.position = position
+        updated_categories.append(category)
+        del category_map[category_id]
+
+    with transaction.atomic():
+        Category.objects.bulk_update(updated_categories, ['position'])
+
+    return JsonResponse({'success': True})
 
 def product_list(request):
     query = request.GET.get('q', '')

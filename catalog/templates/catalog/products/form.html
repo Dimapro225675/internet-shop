@@ -2,6 +2,11 @@
 
 {% block title %}{{ title|default:"Товар" }}{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/froala-editor@4.6.2/css/froala_editor.pkgd.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/froala-editor@4.6.2/css/froala_style.min.css">
+{% endblock %}
+
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-xl-8 col-lg-10">
@@ -23,7 +28,6 @@
                 <form method="post" enctype="multipart/form-data" novalidate>
                     {% csrf_token %}
 
-                    <!-- Общие ошибки -->
                     {% if form.non_field_errors %}
                         <div class="alert alert-danger alert-dismissible fade show" role="alert">
                             {{ form.non_field_errors }}
@@ -107,13 +111,11 @@
 
                         <div class="col-12">
                             <label class="form-label fw-semibold">{{ form.description.label }}</label>
-                            <div class="form-floating">
-                                {{ form.description }}
-                                <label for="{{ form.description.id_for_label }}">Подробное описание (необязательно)</label>
-                            </div>
+                            {{ form.description }}
                             {% if form.description.errors %}
                                 <div class="invalid-feedback d-block">{{ form.description.errors }}</div>
                             {% endif %}
+                            <div class="form-text">Можно использовать форматирование, ссылки и таблицы.</div>
                         </div>
 
                         <div class="col-lg-6">
@@ -169,10 +171,10 @@
                         <strong>Slug:</strong> <code>{{ product.slug }}</code>
                     </div>
                     <div class="col-md-3">
-                        <strong>Создан:</strong> {{ product.created_at|date:"dd.MM.yyyy HH:mm" }}
+                        <strong>Создан:</strong> {{ product.created_at|date:"d.m.Y H:i" }}
                     </div>
                     <div class="col-md-3">
-                        <strong>Изменён:</strong> {{ product.updated_at|date:"dd.MM.yyyy HH:mm" }}
+                        <strong>Изменен:</strong> {{ product.updated_at|date:"d.m.Y H:i" }}
                     </div>
                 </div>
             </div>
@@ -180,4 +182,37 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/froala-editor@4.6.2/js/froala_editor.pkgd.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.js-froala-editor').forEach(function (element) {
+            new FroalaEditor(element, {
+                heightMin: 260,
+                toolbarSticky: false,
+                placeholderText: 'Введите описание товара...',
+                quickInsertEnabled: false,
+                imageUpload: false,
+                fileUpload: false,
+                videoUpload: false,
+                toolbarButtons: {
+                    moreText: {
+                        buttons: ['bold', 'italic', 'underline', 'strikeThrough', 'fontSize', 'textColor', 'backgroundColor', 'clearFormatting']
+                    },
+                    moreParagraph: {
+                        buttons: ['alignLeft', 'alignCenter', 'alignRight', 'formatOLSimple', 'formatUL', 'outdent', 'indent', 'paragraphFormat']
+                    },
+                    moreRich: {
+                        buttons: ['insertLink', 'insertTable', 'insertHR', 'specialCharacters']
+                    },
+                    moreMisc: {
+                        buttons: ['undo', 'redo', 'html']
+                    }
+                }
+            });
+        });
+    });
+</script>
 {% endblock %}

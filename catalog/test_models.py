@@ -1,18 +1,19 @@
 import pytest
-import django
 from django.core.exceptions import ValidationError
 from io import BytesIO
 from PIL import Image
 from django.core.files.uploadedfile import SimpleUploadedFile
+
 from catalog.models import Category, Product
+
 
 @pytest.fixture
 def category():
     return Category.objects.create(name="Тестовая категория")
 
+
 @pytest.mark.django_db
 class TestCategoryModel:
-
     def test_slug_not_changed_if_exists(self):
         category = Category.objects.create(name="Тест", slug="test-slug")
         original_slug = category.slug
@@ -39,8 +40,24 @@ class TestCategoryModel:
         Product.objects.create(name="Товар", category=category, price=100)
         assert category.can_delete() is False
 
+
 @pytest.mark.django_db
 class TestProductModel:
+    def test_slug_generated_for_duplicate_names(self):
+        category = Category.objects.create(name="Категория")
+        first_product = Product.objects.create(
+            name="Товар",
+            category=category,
+            price=100,
+        )
+        second_product = Product.objects.create(
+            name="Товар",
+            category=category,
+            price=200,
+        )
+
+        assert first_product.slug == "tovar"
+        assert second_product.slug == "tovar-1"
 
     def test_slug_not_changed_if_exists(self):
         category = Category.objects.create(name="Категория")
@@ -95,6 +112,6 @@ class TestProductModel:
         assert product.image.name.startswith('products/test-product/')
 
     def test_protect_category_deletion(self, category):
-        product = Product.objects.create(name="Товар", category=category, price=100)
+        Product.objects.create(name="Товар", category=category, price=100)
         with pytest.raises(Exception):
             category.delete()

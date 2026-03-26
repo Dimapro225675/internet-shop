@@ -1,8 +1,12 @@
 {% extends 'catalog/index.html' %}
-{% load static %}
 
 {% block title %}
     {{ title|default:"Форма категории" }}
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/froala-editor@4.6.2/css/froala_editor.pkgd.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/froala-editor@4.6.2/css/froala_style.min.css">
 {% endblock %}
 
 {% block content %}
@@ -103,4 +107,37 @@
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/froala-editor@4.6.2/js/froala_editor.pkgd.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.js-froala-editor').forEach(function (element) {
+            new FroalaEditor(element, {
+                heightMin: 220,
+                toolbarSticky: false,
+                placeholderText: 'Введите описание категории...',
+                quickInsertEnabled: false,
+                imageUpload: false,
+                fileUpload: false,
+                videoUpload: false,
+                toolbarButtons: {
+                    moreText: {
+                        buttons: ['bold', 'italic', 'underline', 'strikeThrough', 'fontSize', 'textColor', 'backgroundColor', 'clearFormatting']
+                    },
+                    moreParagraph: {
+                        buttons: ['alignLeft', 'alignCenter', 'alignRight', 'formatOLSimple', 'formatUL', 'outdent', 'indent', 'paragraphFormat']
+                    },
+                    moreRich: {
+                        buttons: ['insertLink', 'insertTable', 'insertHR', 'specialCharacters']
+                    },
+                    moreMisc: {
+                        buttons: ['undo', 'redo', 'html']
+                    }
+                }
+            });
+        });
+    });
+</script>
 {% endblock %}

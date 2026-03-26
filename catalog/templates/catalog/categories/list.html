@@ -2,33 +2,42 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2><i class="bi bi-tags"></i> Категории</h2>
+    <div>
+        <h2 class="mb-1"><i class="bi bi-tags"></i> Категории</h2>
+        <p class="text-muted mb-0">Перетаскивайте строки, чтобы менять порядок отображения.</p>
+    </div>
     <a href="{% url 'catalog:category_create' %}" class="btn btn-primary">
         <i class="bi bi-plus-lg"></i> Добавить
     </a>
 </div>
 
-{% if query %}
 <form method="get" class="mb-4">
     <div class="input-group">
-        <input type="text" name="q" class="form-control" value="{{ query }}" placeholder="Поиск...">
+        <input
+            type="text"
+            name="q"
+            class="form-control"
+            value="{{ query }}"
+            placeholder="Поиск по названию..."
+        >
         <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+        {% if query %}
         <a href="{% url 'catalog:category_list' %}" class="btn btn-outline-danger">Очистить</a>
+        {% endif %}
     </div>
 </form>
-{% else %}
-<form method="get" class="mb-4">
-    <div class="input-group">
-        <input type="text" name="q" class="form-control" placeholder="Поиск по названию...">
-        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
-    </div>
-</form>
+
+{% if query %}
+<div class="alert alert-info">
+    Перетаскивание отключено во время поиска. Очистите поиск, чтобы изменить порядок категорий.
+</div>
 {% endif %}
 
 <div class="table-responsive">
-    <table class="table table-hover">
+    <table class="table table-hover align-middle">
         <thead class="table-dark">
             <tr>
+                <th width="56"></th>
                 <th>ID</th>
                 <th>Название</th>
                 <th>Slug</th>
@@ -38,9 +47,19 @@
                 <th>Действия</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="category-sortable-body" data-reorder-url="{% url 'catalog:category_reorder' %}">
             {% for category in categories %}
-            <tr>
+            <tr
+                data-category-id="{{ category.id }}"
+                {% if not query %}draggable="true"{% endif %}
+            >
+                <td class="text-center text-muted">
+                    {% if not query %}
+                    <button type="button" class="btn btn-sm btn-light category-drag-handle" aria-label="Перетащить категорию">
+                        <i class="bi bi-grip-vertical"></i>
+                    </button>
+                    {% endif %}
+                </td>
                 <td><strong>{{ category.id }}</strong></td>
                 <td>{{ category.name }}</td>
                 <td><code>{{ category.slug|default:"—" }}</code></td>
@@ -67,9 +86,126 @@
                 </td>
             </tr>
             {% empty %}
-            <tr><td colspan="7" class="text-center py-4 text-muted">Категории не найдены</td></tr>
+            <tr><td colspan="8" class="text-center py-4 text-muted">Категории не найдены</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
+
+{% if not query and categories %}
+<style>
+    #category-sortable-body tr.dragging {
+        opacity: 0.45;
+    }
+
+    #category-sortable-body tr.drag-over {
+        border-top: 3px solid var(--bs-primary);
+    }
+
+    .category-drag-handle {
+        cursor: grab;
+    }
+
+    .category-drag-handle:active {
+        cursor: grabbing;
+    }
+</style>
+<script>
+    (function () {
+        const body = document.getElementById('category-sortable-body');
+        if (!body) {
+            return;
+        }
+
+        let draggedRow = null;
+
+        const getCsrfToken = () => {
+            const cookie = document.cookie
+                .split('; ')
+                .find((row) => row.startsWith('csrftoken='));
+            return cookie ? decodeURIComponent(cookie.split('=')[1]) : '';
+        };
+
+        const syncOrder = async () => {
+            const categoryIds = Array.from(body.querySelectorAll('tr[data-category-id]'))
+                .map((row) => Number(row.dataset.categoryId));
+
+            try {
+                const response = await fetch(body.dataset.reorderUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken(),
+                    },
+                    body: JSON.stringify({ category_ids: categoryIds }),
+                });
+
+                if (!response.ok) {
+                    throw new Error('failed');
+                }
+            } catch (error) {
+                window.location.reload();
+            }
+        };
+
+        const getRowAfterCursor = (y) => {
+            const rows = [...body.querySelectorAll('tr[data-category-id]:not(.dragging)')];
+
+            return rows.reduce((closest, row) => {
+                const box = row.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset, element: row };
+                }
+
+                return closest;
+            }, { offset: Number.NEGATIVE_INFINITY, element: null }).element;
+        };
+
+        body.querySelectorAll('tr[data-category-id]').forEach((row) => {
+            row.addEventListener('dragstart', () => {
+                draggedRow = row;
+                row.classList.add('dragging');
+            });
+
+            row.addEventListener('dragend', async () => {
+                row.classList.remove('dragging');
+                body.querySelectorAll('.drag-over').forEach((item) => item.classList.remove('drag-over'));
+
+                if (draggedRow) {
+                    await syncOrder();
+                }
+
+                draggedRow = null;
+            });
+
+            row.addEventListener('dragover', (event) => {
+                event.preventDefault();
+                if (!draggedRow || row === draggedRow) {
+                    return;
+                }
+
+                body.querySelectorAll('.drag-over').forEach((item) => item.classList.remove('drag-over'));
+                row.classList.add('drag-over');
+
+                const nextRow = getRowAfterCursor(event.clientY);
+                if (!nextRow) {
+                    body.appendChild(draggedRow);
+                } else {
+                    body.insertBefore(draggedRow, nextRow);
+                }
+            });
+
+            row.addEventListener('dragleave', () => {
+                row.classList.remove('drag-over');
+            });
+
+            row.querySelector('.category-drag-handle').addEventListener('mousedown', () => {
+                row.setAttribute('draggable', 'true');
+            });
+        });
+    })();
+</script>
+{% endif %}
 {% endblock %}
